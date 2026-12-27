@@ -79,6 +79,8 @@ typedef struct
 	float Torque;
 	float Temp;
 	int pattern; //电机模式（0复位1标定2运行）
+	bool mit_fault;
+	bool mit_warning;
 }Motor_Pos_RobStride_Info;
 typedef struct
 {
