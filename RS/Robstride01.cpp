@@ -502,10 +502,11 @@ void RobStride_Motor::RobStride_Motor_Speed_control(float Speed, float limit_cur
 		Get_RobStride_Motor_parameter(0x7005);
 		Enable_Motor();
 		Motor_Set_All.set_motor_mode = Speed_control_mode;
-		Set_RobStride_Motor_parameter(0X7018, Motor_Set_All.set_limit_cur, Set_parameter);
 		Set_RobStride_Motor_parameter(0X7022, 10, Set_parameter);	
 //		Set_RobStride_Motor_parameter(0X7022, Motor_Set_All.set_acceleration, Set_parameter);	
 	}
+	// Apply the requested current limit even if velocity mode is already active.
+	Set_RobStride_Motor_parameter(0X7018, Motor_Set_All.set_limit_cur, Set_parameter);
 	Set_RobStride_Motor_parameter(0X700A, Motor_Set_All.set_speed, Set_parameter);
 }
 /*******************************************************************************
