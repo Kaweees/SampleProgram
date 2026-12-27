@@ -26,6 +26,8 @@ RobStride_Motor::RobStride_Motor(uint8_t CAN_Id, bool MIT_mode)
 	Motor_Set_All.set_motor_mode = move_control_mode;
 	MIT_Mode = MIT_mode;
 	MIT_Type = operationControl;
+	mit_status_count = 0;
+	mit_state = 0;
 }
 RobStride_Motor::RobStride_Motor(float (*Offset_MotoFunc)(float Motor_Tar) , uint8_t CAN_Id, bool MIT_mode)
 {
@@ -35,6 +37,8 @@ RobStride_Motor::RobStride_Motor(float (*Offset_MotoFunc)(float Motor_Tar) , uin
 	Motor_Offset_MotoFunc = Offset_MotoFunc;
 	MIT_Mode = MIT_mode;
 	MIT_Type = operationControl;
+	mit_status_count = 0;
+	mit_state = 0;
 }
 /*******************************************************************************
 * @功能     		: uint16_t型转float型浮点数
@@ -110,7 +114,7 @@ void RobStride_Motor::RobStride_Motor_Analysis(uint8_t *DataFrame,uint32_t ID_Ex
 {
 	if(MIT_Mode)
 	{
-		if((ID_ExtId & 0xFF) == 0XFD)
+		if (ID_ExtId == Master_CAN_ID && DataFrame[0] == CAN_ID)
 		{
 			if(DataFrame[3] == 0x00 && DataFrame[4] == 0x00 && DataFrame[5] == 0x00 && DataFrame[6] == 0x00 && DataFrame[7] == 0x00)
 			{
@@ -120,6 +124,8 @@ void RobStride_Motor::RobStride_Motor_Analysis(uint8_t *DataFrame,uint32_t ID_Ex
 			}
 			else
 			{
+				mit_state = DataFrame[6] & 0xE0;
+				++mit_status_count;
 				Pos_Info.Angle =  uint16_to_float((DataFrame[1]<<8) | (DataFrame[2]),P_MIN,P_MAX,16);
 				Pos_Info.Speed =  uint16_to_float((DataFrame[3]<<4) | (DataFrame[4]>>4),V_MIN,V_MAX,12);
 				Pos_Info.Torque = uint16_to_float((DataFrame[4]<<8) | (DataFrame[5]),T_MIN,T_MAX,12);
@@ -265,12 +271,13 @@ void RobStride_Motor::RobStride_Motor_move_control(float Torque, float Angle, fl
   HAL_CAN_AddTxMessage(&hcan, &TxMessage, txdata, &Mailbox); // 发送CAN消息
 }
 //MIT模式使能
-void RobStride_Motor::RobStride_Motor_MIT_Enable()
+bool RobStride_Motor::RobStride_Motor_MIT_Enable()
 {
 	uint8_t txdata[8] = {0}; 	//定义发送数据数组
-	CAN_TxHeaderTypeDef txMsg; 	//发送邮箱
+	CAN_TxHeaderTypeDef txMsg = {}; 	//发送邮箱
 	txMsg.StdId = CAN_ID;
 	txMsg.IDE = CAN_ID_STD;
+	txMsg.RTR = CAN_RTR_DATA;
 	txMsg.DLC = 8;
 	txdata[0] = 0xFF;
 	txdata[1] = 0xFF;
@@ -280,16 +287,17 @@ void RobStride_Motor::RobStride_Motor_MIT_Enable()
 	txdata[5] = 0xFF;
 	txdata[6] = 0xFF;
 	txdata[7] = 0xFC;
-	HAL_CAN_AddTxMessage(&hcan, &txMsg, txdata, &Mailbox);
+	return HAL_CAN_AddTxMessage(&hcan, &txMsg, txdata, &Mailbox) == HAL_OK;
 }
 
 //MIT模式失能
-void RobStride_Motor::RobStride_Motor_MIT_Disable()
+bool RobStride_Motor::RobStride_Motor_MIT_Disable()
 {
 	uint8_t txdata[8] = {0}; 	//定义发送数据数组
-	CAN_TxHeaderTypeDef txMsg; 	//发送邮箱
+	CAN_TxHeaderTypeDef txMsg = {}; 	//发送邮箱
 	txMsg.StdId = CAN_ID;
 	txMsg.IDE = CAN_ID_STD;
+	txMsg.RTR = CAN_RTR_DATA;
 	txMsg.DLC = 8;
 	txdata[0] = 0xFF;
 	txdata[1] = 0xFF;
@@ -299,7 +307,7 @@ void RobStride_Motor::RobStride_Motor_MIT_Disable()
 	txdata[5] = 0xFF;
 	txdata[6] = 0xFF;
 	txdata[7] = 0xFD;
-	HAL_CAN_AddTxMessage(&hcan, &txMsg, txdata, &Mailbox);
+	return HAL_CAN_AddTxMessage(&hcan, &txMsg, txdata, &Mailbox) == HAL_OK;
 }
 
 //MIT模式清除或检查错误
@@ -323,10 +331,10 @@ void RobStride_Motor::RobStride_Motor_MIT_ClearOrCheckError(uint8_t F_CMD)
 }
 
 //MIT设置电机运行模式
-void RobStride_Motor::RobStride_Motor_MIT_SetMotorType(uint8_t F_CMD)
+bool RobStride_Motor::RobStride_Motor_MIT_SetMotorType(uint8_t F_CMD)
 {
 	uint8_t txdata[8] = {0}; 	//定义发送数据数组
-	CAN_TxHeaderTypeDef txMsg; 	//发送邮箱
+	CAN_TxHeaderTypeDef txMsg = {}; 	//发送邮箱
 	txMsg.StdId = CAN_ID; 	//设置标准ID
 	txMsg.IDE = CAN_ID_STD; 	//设置标识符类型
 	txMsg.RTR = CAN_RTR_DATA; 	//设置远程传输请求
@@ -339,7 +347,27 @@ void RobStride_Motor::RobStride_Motor_MIT_SetMotorType(uint8_t F_CMD)
 	txdata[5] = 0xFF;
 	txdata[6] = F_CMD;
 	txdata[7] = 0xFC;
-	HAL_CAN_AddTxMessage(&hcan, &txMsg, txdata, &Mailbox); 	//发送CAN消息
+	return HAL_CAN_AddTxMessage(&hcan, &txMsg, txdata, &Mailbox) == HAL_OK;
+}
+
+// Section 6.9 replies with operating state, not an echo of the control type.
+// Start from reset. Require fresh, fault-free feedback before issuing a target.
+bool RobStride_Motor::StartMIT(MIT_TYPE mode)
+{
+	if (!MIT_Mode || mode < operationControl || mode > speedControl) return false;
+	uint32_t previous = mit_status_count;
+	if (!RobStride_Motor_MIT_SetMotorType(mode)) return false;
+	for (int i = 0; i < 20 && mit_status_count == previous; ++i) HAL_Delay(1);
+	if (mit_status_count == previous || mit_state != 0) return false;
+	previous = mit_status_count;
+	if (!RobStride_Motor_MIT_Enable()) return false;
+	for (int i = 0; i < 20 && mit_status_count == previous; ++i) HAL_Delay(1);
+	if (mit_status_count == previous || mit_state != 0x80) {
+		RobStride_Motor_MIT_Disable();
+		return false;
+	}
+	MIT_Type = mode;
+	return true;
 }
 
 //MIT设置电机ID
