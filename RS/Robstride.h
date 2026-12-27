@@ -45,7 +45,7 @@ class data_read_write_one
 {
 	public:
 		uint16_t index;
-		float data;
+		volatile float data;
 };
 static const uint16_t Index_List[] = {0X7005, 0X7006, 0X700A, 0X700B, 0X7010, 0X7011, 0X7014, 0X7016, 0X7017, 0X7018, 0x7019, 0x701A, 0x701B, 0x701C, 0x701D};
 //18通信类型可以写入的参数列表
@@ -78,7 +78,7 @@ typedef struct
 	float Speed;
 	float Torque;
 	float Temp;
-	int pattern; //电机模式（0复位1标定2运行）
+	volatile int pattern; //电机模式（0复位1标定2运行）
 }Motor_Pos_RobStride_Info;
 typedef struct
 {
@@ -112,7 +112,15 @@ private:
 	float (*Motor_Offset_MotoFunc)(float Motor_Tar);
 
 	Motor_Set Motor_Set_All;		//设定值
-	uint8_t error_code;
+	volatile uint8_t error_code;
+	volatile uint32_t mode_read_count;
+	volatile uint32_t status_count;
+	bool WaitForState(uint32_t previous, int expected);
+	bool WriteAndConfirm(uint16_t index, float value, int state);
+	bool WriteParameter(uint16_t index, float value, char kind, int state);
+	bool StopAndConfirm();
+	bool AbortCommand();
+	bool PrepareMode(uint8_t mode);
 
 	bool MIT_Mode;			//MIT模式
 	MIT_TYPE MIT_Type;		//MIT模式类型
@@ -127,38 +135,38 @@ public:
 	data_read_write drw;      						//电机数据
 	RobStride_Motor(uint8_t CAN_Id, bool MIT_Mode);
 	RobStride_Motor(float (*Offset_MotoFunc)(float Motor_Tar) , uint8_t CAN_Id, bool MIT_mode);
-	void RobStride_Get_CAN_ID();
-	void Set_RobStride_Motor_parameter(uint16_t Index, float Value, char Value_mode);
-	void Get_RobStride_Motor_parameter(uint16_t Index);
+	bool RobStride_Get_CAN_ID();
+	bool Set_RobStride_Motor_parameter(uint16_t Index, float Value, char Value_mode);
+	bool Get_RobStride_Motor_parameter(uint16_t Index);
 	void RobStride_Motor_Analysis(uint8_t *DataFrame,uint32_t ID_ExtId);
-	void RobStride_Motor_move_control(float Torque, float Angle, float Speed, float Kp, float Kd);
-	void RobStride_Motor_Pos_control( float Speed, float Angle);
-	void RobStride_Motor_CSP_control(float Angle, float limit_spd);
-	void RobStride_Motor_Speed_control(float Speed, float limit_cur);
-	void RobStride_Motor_current_control( float current);
-	void RobStride_Motor_Set_Zero_control();
-	void RobStride_Motor_MotorModeSet(uint8_t F_CMD);
-	void Enable_Motor();
-	void Disenable_Motor( uint8_t clear_error);
-	void Set_CAN_ID(uint8_t Set_CAN_ID);
-	void Set_ZeroPos();
+	bool RobStride_Motor_move_control(float Torque, float Angle, float Speed, float Kp, float Kd);
+	bool RobStride_Motor_Pos_control( float Speed, float Angle);
+	bool RobStride_Motor_CSP_control(float Angle, float limit_spd);
+	bool RobStride_Motor_Speed_control(float Speed, float limit_cur);
+	bool RobStride_Motor_current_control( float current);
+	bool RobStride_Motor_Set_Zero_control();
+	bool RobStride_Motor_MotorModeSet(uint8_t F_CMD);
+	bool Enable_Motor();
+	bool Disenable_Motor( uint8_t clear_error);
+	bool Set_CAN_ID(uint8_t Set_CAN_ID);
+	bool Set_ZeroPos();
 	
 
 	bool Get_MIT_Mode();
 	MIT_TYPE get_MIT_Type();
-	void RobStride_Motor_MIT_Control(float Angle, float Speed, float Kp, float Kd, float Torque);
-	void RobStride_Motor_MIT_PositionControl(float position_rad, float speed_rad_per_s);
-	void RobStride_Motor_MIT_SpeedControl(float speed_rad_per_s, float current_limit);
-	void RobStride_Motor_MIT_Enable();
-	void RobStride_Motor_MIT_Disable();
-	void RobStride_Motor_MIT_SetZeroPos();
-	void RobStride_Motor_MIT_ClearOrCheckError(uint8_t F_CMD);
-	void RobStride_Motor_MIT_SetMotorType(uint8_t F_CMD);
-	void RobStride_Motor_MIT_SetMotorId(uint8_t F_CMD);
-	void RobStride_Motor_MotorDataSave();
-	void RobStride_Motor_BaudRateChange(uint8_t F_CMD);
-	void RobStride_Motor_ProactiveEscalationSet(uint8_t F_CMD);
-	void RobStride_Motor_MIT_MotorModeSet(uint8_t F_CMD);
+	bool RobStride_Motor_MIT_Control(float Angle, float Speed, float Kp, float Kd, float Torque);
+	bool RobStride_Motor_MIT_PositionControl(float position_rad, float speed_rad_per_s);
+	bool RobStride_Motor_MIT_SpeedControl(float speed_rad_per_s, float current_limit);
+	bool RobStride_Motor_MIT_Enable();
+	bool RobStride_Motor_MIT_Disable();
+	bool RobStride_Motor_MIT_SetZeroPos();
+	bool RobStride_Motor_MIT_ClearOrCheckError(uint8_t F_CMD);
+	bool RobStride_Motor_MIT_SetMotorType(uint8_t F_CMD);
+	bool RobStride_Motor_MIT_SetMotorId(uint8_t F_CMD);
+	bool RobStride_Motor_MotorDataSave();
+	bool RobStride_Motor_BaudRateChange(uint8_t F_CMD);
+	bool RobStride_Motor_ProactiveEscalationSet(uint8_t F_CMD);
+	bool RobStride_Motor_MIT_MotorModeSet(uint8_t F_CMD);
 };
 
 

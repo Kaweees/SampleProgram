@@ -54,6 +54,7 @@ void SystemClock_Config(void);
 CAN_FilterTypeDef CAN_FilterStrue; 
 CAN_TxHeaderTypeDef CAN_TxHeaderStrue; 
 CAN_RxHeaderTypeDef CAN_RxHeaderStrue; 
+volatile bool last_command_ok = true;
 uint8_t pRxdata[8], pTxdata[8]; 
 RobStride_Motor RobStride_01(0x7F, false);
 
@@ -118,92 +119,101 @@ int main(void)
     {
         // ===== 普通模式接口 =====
         case 0: // 使能（普通模式）
-            RobStride_01.Enable_Motor();
+            last_command_ok = RobStride_01.Enable_Motor();
             break;
         case 1: // 失能（普通模式）
-            RobStride_01.Disenable_Motor(1);
+            last_command_ok = RobStride_01.Disenable_Motor(1);
             break;
         case 2: // 运控模式
             HAL_Delay(5);
-            RobStride_01.RobStride_Motor_move_control(5, 0, 0, 0.0, 0.0);
+            last_command_ok = RobStride_01.RobStride_Motor_move_control(5, 0, 0, 0.0, 0.0);
             break;
         case 3: // PP位置模式
-            RobStride_01.RobStride_Motor_Pos_control(2.0, 2);
+            last_command_ok = RobStride_01.RobStride_Motor_Pos_control(2.0, 2);
 						HAL_Delay(5);
             break;
 				case 4:	//CSP位置模式
-						RobStride_01.RobStride_Motor_CSP_control(2.0, 2.0);
+						last_command_ok = RobStride_01.RobStride_Motor_CSP_control(2.0, 2.0);
 						HAL_Delay(5);
 						break;
         case 5: // 速度模式
-            RobStride_01.RobStride_Motor_Speed_control(3.5, 5.0);
+            last_command_ok = RobStride_01.RobStride_Motor_Speed_control(3.5, 5.0);
 						HAL_Delay(5);
             break;
         case 6: // 电流模式
             HAL_Delay(5);
-            RobStride_01.RobStride_Motor_current_control(1.2);
+            last_command_ok = RobStride_01.RobStride_Motor_current_control(1.2);
             break;
         case 7: // 设置机械零点
-            RobStride_01.Set_ZeroPos();
+            last_command_ok = RobStride_01.Set_ZeroPos();
             break;
         case 8: // 读取参数
-            RobStride_01.Get_RobStride_Motor_parameter(0x7014);
+            last_command_ok = RobStride_01.Get_RobStride_Motor_parameter(0x7014);
             break;
         case 9: // 设置参数
-            RobStride_01.Set_RobStride_Motor_parameter(0x7014, 0.35f, Set_parameter);
+            last_command_ok = RobStride_01.Set_RobStride_Motor_parameter(0x7014, 0.35f, Set_parameter);
             break;
         case 10: // 协议切换（如切MIT协议/Canopen/私有协议）
-            RobStride_01.RobStride_Motor_MotorModeSet(0x02); // 0x02=MIT
+            last_command_ok = RobStride_01.RobStride_Motor_MotorModeSet(0x02); // 0x02=MIT
             break;
 
         // ===== MIT模式接口（只能用MIT专用函数！） =====
         case 11: // MIT 使能
-            RobStride_01.RobStride_Motor_MIT_Enable();
+            last_command_ok = RobStride_01.RobStride_Motor_MIT_Enable();
             break;
         case 12: // MIT 失能
-            RobStride_01.RobStride_Motor_MIT_Disable();
+            last_command_ok = RobStride_01.RobStride_Motor_MIT_Disable();
             break;
         case 13: // MIT 综合控制
-						RobStride_01.RobStride_Motor_MIT_SetMotorType(0x01);
-            RobStride_01.RobStride_Motor_MIT_Enable();
+						last_command_ok = RobStride_01.RobStride_Motor_MIT_SetMotorType(0x01);
+            if (!last_command_ok) break;
+            last_command_ok = RobStride_01.RobStride_Motor_MIT_Enable();
+            if (!last_command_ok) break;
             HAL_Delay(5);
-            RobStride_01.RobStride_Motor_MIT_Control(0, 0, 0, 0, -1.0f);
+            last_command_ok = RobStride_01.RobStride_Motor_MIT_Control(0, 0, 0, 0, -1.0f);
+            if (!last_command_ok) RobStride_01.RobStride_Motor_MIT_Disable();
             break;
         case 14: // MIT 位置控制
-						RobStride_01.RobStride_Motor_MIT_SetMotorType(0x01);
-						RobStride_01.RobStride_Motor_MIT_Enable();
+						last_command_ok = RobStride_01.RobStride_Motor_MIT_SetMotorType(0x01);
+            if (!last_command_ok) break;
+						last_command_ok = RobStride_01.RobStride_Motor_MIT_Enable();
+            if (!last_command_ok) break;
             HAL_Delay(5);
-            RobStride_01.RobStride_Motor_MIT_PositionControl(1.57f, 3.0f);
+            last_command_ok = RobStride_01.RobStride_Motor_MIT_PositionControl(1.57f, 3.0f);
+            if (!last_command_ok) RobStride_01.RobStride_Motor_MIT_Disable();
             break;
         case 15: // MIT 速度控制
-						RobStride_01.RobStride_Motor_MIT_SetMotorType(0x02);
-						RobStride_01.RobStride_Motor_MIT_Enable();
+						last_command_ok = RobStride_01.RobStride_Motor_MIT_SetMotorType(0x02);
+            if (!last_command_ok) break;
+						last_command_ok = RobStride_01.RobStride_Motor_MIT_Enable();
+            if (!last_command_ok) break;
             HAL_Delay(5);
-            RobStride_01.RobStride_Motor_MIT_SpeedControl(4.5f, 3.2f);
+            last_command_ok = RobStride_01.RobStride_Motor_MIT_SpeedControl(4.5f, 3.2f);
+            if (!last_command_ok) RobStride_01.RobStride_Motor_MIT_Disable();
             break;
         case 16: // MIT 零点设置（运行前需保证 MIT_Type != positionControl）
-            RobStride_01.RobStride_Motor_MIT_SetZeroPos();
+            last_command_ok = RobStride_01.RobStride_Motor_MIT_SetZeroPos();
             break;
         case 17: // MIT 清错
-            RobStride_01.RobStride_Motor_MIT_ClearOrCheckError(0x01);
+            last_command_ok = RobStride_01.RobStride_Motor_MIT_ClearOrCheckError(0x01);
             break;
         case 18: // MIT 设置电机运行模式
-            RobStride_01.RobStride_Motor_MIT_SetMotorType(0x01);
+            last_command_ok = RobStride_01.RobStride_Motor_MIT_SetMotorType(0x01);
             break;
         case 19: // MIT 设置电机ID
-            RobStride_01.RobStride_Motor_MIT_SetMotorId(0x05);
+            last_command_ok = RobStride_01.RobStride_Motor_MIT_SetMotorId(0x05);
             break;
         case 20: //主动上报
-            RobStride_01.RobStride_Motor_ProactiveEscalationSet(0x00);
+            last_command_ok = RobStride_01.RobStride_Motor_ProactiveEscalationSet(0x00);
             break;
         case 21: // 波特率修改
-            RobStride_01.RobStride_Motor_BaudRateChange(0x01);
+            last_command_ok = RobStride_01.RobStride_Motor_BaudRateChange(0x01);
             break;
         case 22: // MIT 参数保存
-            RobStride_01.RobStride_Motor_MotorDataSave();
+            last_command_ok = RobStride_01.RobStride_Motor_MotorDataSave();
             break;
 				case 23: // MIT 协议切换（如切MIT协议/Canopen/私有协议）
-						RobStride_01.RobStride_Motor_MIT_MotorModeSet(0x00);
+						last_command_ok = RobStride_01.RobStride_Motor_MIT_MotorModeSet(0x00);
 						break;
 
         default:
@@ -266,11 +276,11 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 	{
 		if (RXHeader.IDE == CAN_ID_EXT)
 		{
-				RobStride_01.RobStride_Motor_Analysis(RxData, RXHeader.ExtId);
+				last_command_ok = RobStride_01.RobStride_Motor_Analysis(RxData, RXHeader.ExtId);
 		}
 		else
 		{
-				RobStride_01.RobStride_Motor_Analysis(RxData, RXHeader.StdId);
+				last_command_ok = RobStride_01.RobStride_Motor_Analysis(RxData, RXHeader.StdId);
 		}
 	}	
 }
