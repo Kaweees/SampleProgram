@@ -113,6 +113,9 @@ private:
 
 	Motor_Set Motor_Set_All;		//设定值
 	uint8_t error_code;
+	volatile bool mit_fault_pending;
+	volatile uint32_t mit_query_time;
+	volatile uint32_t mit_fault_word;
 
 	bool MIT_Mode;			//MIT模式
 	MIT_TYPE MIT_Type;		//MIT模式类型
@@ -121,6 +124,7 @@ private:
 	void Set_MIT_Type(MIT_TYPE MIT_Type);
 
 public:
+	uint32_t MITFaultWord() const { return mit_fault_word; }
 	float output;
 	int Can_Motor;
 	Motor_Pos_RobStride_Info Pos_Info;		//回传值
