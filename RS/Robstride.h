@@ -130,6 +130,8 @@ public:
 	void RobStride_Get_CAN_ID();
 	void Set_RobStride_Motor_parameter(uint16_t Index, float Value, char Value_mode);
 	void Get_RobStride_Motor_parameter(uint16_t Index);
+	// Use ReceiveFrame from the HAL callback. The legacy parser assumes a complete data frame.
+	void ReceiveFrame(uint8_t* data, uint32_t id, uint32_t ide, uint32_t rtr, uint32_t dlc);
 	void RobStride_Motor_Analysis(uint8_t *DataFrame,uint32_t ID_ExtId);
 	void RobStride_Motor_move_control(float Torque, float Angle, float Speed, float Kp, float Kd);
 	void RobStride_Motor_Pos_control( float Speed, float Angle);
