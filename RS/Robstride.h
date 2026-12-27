@@ -153,6 +153,9 @@ public:
 	void RobStride_Motor_MIT_Disable();
 	void RobStride_Motor_MIT_SetZeroPos();
 	void RobStride_Motor_MIT_ClearOrCheckError(uint8_t F_CMD);
+	// RS01 section 6.7: only 0xFF clears faults. A query never clears them.
+	void ClearMITFaults() { RobStride_Motor_MIT_ClearOrCheckError(0xFF); }
+	void QueryMITFaults() { RobStride_Motor_MIT_ClearOrCheckError(0x00); }
 	void RobStride_Motor_MIT_SetMotorType(uint8_t F_CMD);
 	void RobStride_Motor_MIT_SetMotorId(uint8_t F_CMD);
 	void RobStride_Motor_MotorDataSave();
