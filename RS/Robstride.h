@@ -106,7 +106,10 @@ enum MIT_TYPE
 class RobStride_Motor
 {
 private:		
-	uint8_t CAN_ID;						//CAN ID   (默认127(0x7f) 可以通过上位机和通信类型1查看)
+	volatile uint8_t pending_private_id;
+	volatile uint32_t private_id_time;
+	volatile bool private_uid_valid;
+	volatile uint8_t CAN_ID;						//CAN ID   (默认127(0x7f) 可以通过上位机和通信类型1查看)
 	uint64_t Unique_ID;					//64位MCU唯一标识符
 	uint16_t Master_CAN_ID;		//主机ID  （会在初始化函数中设定为0x1F）
 	float (*Motor_Offset_MotoFunc)(float Motor_Tar);
@@ -127,7 +130,7 @@ public:
 	data_read_write drw;      						//电机数据
 	RobStride_Motor(uint8_t CAN_Id, bool MIT_Mode);
 	RobStride_Motor(float (*Offset_MotoFunc)(float Motor_Tar) , uint8_t CAN_Id, bool MIT_mode);
-	void RobStride_Get_CAN_ID();
+	bool RobStride_Get_CAN_ID();
 	void Set_RobStride_Motor_parameter(uint16_t Index, float Value, char Value_mode);
 	void Get_RobStride_Motor_parameter(uint16_t Index);
 	void RobStride_Motor_Analysis(uint8_t *DataFrame,uint32_t ID_ExtId);
@@ -140,7 +143,7 @@ public:
 	void RobStride_Motor_MotorModeSet(uint8_t F_CMD);
 	void Enable_Motor();
 	void Disenable_Motor( uint8_t clear_error);
-	void Set_CAN_ID(uint8_t Set_CAN_ID);
+	bool Set_CAN_ID(uint8_t Set_CAN_ID);
 	void Set_ZeroPos();
 	
 
