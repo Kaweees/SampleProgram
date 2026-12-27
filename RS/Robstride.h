@@ -106,7 +106,10 @@ enum MIT_TYPE
 class RobStride_Motor
 {
 private:		
-	uint8_t CAN_ID;						//CAN ID   (默认127(0x7f) 可以通过上位机和通信类型1查看)
+	volatile uint8_t pending_mit_id;
+	volatile uint32_t mit_id_time;
+	bool have_mit_uid;
+	volatile uint8_t CAN_ID;						//CAN ID   (默认127(0x7f) 可以通过上位机和通信类型1查看)
 	uint64_t Unique_ID;					//64位MCU唯一标识符
 	uint16_t Master_CAN_ID;		//主机ID  （会在初始化函数中设定为0x1F）
 	float (*Motor_Offset_MotoFunc)(float Motor_Tar);
@@ -127,6 +130,7 @@ public:
 	data_read_write drw;      						//电机数据
 	RobStride_Motor(uint8_t CAN_Id, bool MIT_Mode);
 	RobStride_Motor(float (*Offset_MotoFunc)(float Motor_Tar) , uint8_t CAN_Id, bool MIT_mode);
+	uint8_t MotorId() const { return CAN_ID; }
 	void RobStride_Get_CAN_ID();
 	void Set_RobStride_Motor_parameter(uint16_t Index, float Value, char Value_mode);
 	void Get_RobStride_Motor_parameter(uint16_t Index);
@@ -154,7 +158,7 @@ public:
 	void RobStride_Motor_MIT_SetZeroPos();
 	void RobStride_Motor_MIT_ClearOrCheckError(uint8_t F_CMD);
 	void RobStride_Motor_MIT_SetMotorType(uint8_t F_CMD);
-	void RobStride_Motor_MIT_SetMotorId(uint8_t F_CMD);
+	bool RobStride_Motor_MIT_SetMotorId(uint8_t F_CMD);
 	void RobStride_Motor_MotorDataSave();
 	void RobStride_Motor_BaudRateChange(uint8_t F_CMD);
 	void RobStride_Motor_ProactiveEscalationSet(uint8_t F_CMD);
