@@ -25,7 +25,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 
-#include "RobStride.h"
+#include "DemoFeedback.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -56,8 +56,9 @@ CAN_TxHeaderTypeDef CAN_TxHeaderStrue;
 CAN_RxHeaderTypeDef CAN_RxHeaderStrue; 
 uint8_t pRxdata[8], pTxdata[8]; 
 RobStride_Motor RobStride_01(0x7F, false);
+RobStride_Motor RobStride_MIT(0x7F, true);
 
-uint8_t mode = 0; 
+volatile uint8_t mode = 24; // Stay idle until a command is selected.
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -158,40 +159,40 @@ int main(void)
 
         // ===== MIT模式接口（只能用MIT专用函数！） =====
         case 11: // MIT 使能
-            RobStride_01.RobStride_Motor_MIT_Enable();
+            RobStride_MIT.RobStride_Motor_MIT_Enable();
             break;
         case 12: // MIT 失能
-            RobStride_01.RobStride_Motor_MIT_Disable();
+            RobStride_MIT.RobStride_Motor_MIT_Disable();
             break;
         case 13: // MIT 综合控制
-						RobStride_01.RobStride_Motor_MIT_SetMotorType(0x01);
-            RobStride_01.RobStride_Motor_MIT_Enable();
+						RobStride_MIT.RobStride_Motor_MIT_SetMotorType(0x01);
+            RobStride_MIT.RobStride_Motor_MIT_Enable();
             HAL_Delay(5);
-            RobStride_01.RobStride_Motor_MIT_Control(0, 0, 0, 0, -1.0f);
+            RobStride_MIT.RobStride_Motor_MIT_Control(0, 0, 0, 0, -1.0f);
             break;
         case 14: // MIT 位置控制
-						RobStride_01.RobStride_Motor_MIT_SetMotorType(0x01);
-						RobStride_01.RobStride_Motor_MIT_Enable();
+						RobStride_MIT.RobStride_Motor_MIT_SetMotorType(0x01);
+						RobStride_MIT.RobStride_Motor_MIT_Enable();
             HAL_Delay(5);
-            RobStride_01.RobStride_Motor_MIT_PositionControl(1.57f, 3.0f);
+            RobStride_MIT.RobStride_Motor_MIT_PositionControl(1.57f, 3.0f);
             break;
         case 15: // MIT 速度控制
-						RobStride_01.RobStride_Motor_MIT_SetMotorType(0x02);
-						RobStride_01.RobStride_Motor_MIT_Enable();
+						RobStride_MIT.RobStride_Motor_MIT_SetMotorType(0x02);
+						RobStride_MIT.RobStride_Motor_MIT_Enable();
             HAL_Delay(5);
-            RobStride_01.RobStride_Motor_MIT_SpeedControl(4.5f, 3.2f);
+            RobStride_MIT.RobStride_Motor_MIT_SpeedControl(4.5f, 3.2f);
             break;
         case 16: // MIT 零点设置（运行前需保证 MIT_Type != positionControl）
-            RobStride_01.RobStride_Motor_MIT_SetZeroPos();
+            RobStride_MIT.RobStride_Motor_MIT_SetZeroPos();
             break;
         case 17: // MIT 清错
-            RobStride_01.RobStride_Motor_MIT_ClearOrCheckError(0x01);
+            RobStride_MIT.RobStride_Motor_MIT_ClearOrCheckError(0x01);
             break;
         case 18: // MIT 设置电机运行模式
-            RobStride_01.RobStride_Motor_MIT_SetMotorType(0x01);
+            RobStride_MIT.RobStride_Motor_MIT_SetMotorType(0x01);
             break;
         case 19: // MIT 设置电机ID
-            RobStride_01.RobStride_Motor_MIT_SetMotorId(0x05);
+            RobStride_MIT.RobStride_Motor_MIT_SetMotorId(0x05);
             break;
         case 20: //主动上报
             RobStride_01.RobStride_Motor_ProactiveEscalationSet(0x00);
@@ -203,7 +204,7 @@ int main(void)
             RobStride_01.RobStride_Motor_MotorDataSave();
             break;
 				case 23: // MIT 协议切换（如切MIT协议/Canopen/私有协议）
-						RobStride_01.RobStride_Motor_MIT_MotorModeSet(0x00);
+						RobStride_MIT.RobStride_Motor_MIT_MotorModeSet(0x00);
 						break;
 
         default:
@@ -264,14 +265,9 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 
 	if(HAL_CAN_GetRxMessage(hcan,CAN_RX_FIFO0,&RXHeader,RxData) == HAL_OK)
 	{
-		if (RXHeader.IDE == CAN_ID_EXT)
-		{
-				RobStride_01.RobStride_Motor_Analysis(RxData, RXHeader.ExtId);
-		}
-		else
-		{
-				RobStride_01.RobStride_Motor_Analysis(RxData, RXHeader.StdId);
-		}
+		const uint32_t id = RXHeader.IDE == CAN_ID_EXT ? RXHeader.ExtId : RXHeader.StdId;
+		RouteDemoFeedback(RobStride_01, RobStride_MIT, RxData, RXHeader.IDE,
+			RXHeader.RTR, RXHeader.DLC, id);
 	}	
 }
 /* USER CODE END 4 */
